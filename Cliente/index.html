@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>📚 Biblioteca - Gestión de Libros</title>
+<style>
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f7f8;
+    color: #333;
+    margin: 0; padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+  }
+
+  .container {
+    background: #fff;
+    margin: 40px 0;
+    padding: 30px 40px;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    max-width: 420px;
+    width: 100%;
+  }
+
+  h1, h2 {
+    text-align: center;
+    color: #1a202c;
+    margin-bottom: 20px;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"] {
+    width: 100%;
+    padding: 12px 15px;
+    margin: 8px 0 18px 0;
+    border: 1.8px solid #ccc;
+    border-radius: 6px;
+    font-size: 1rem;
+    transition: border-color 0.25s ease;
+  }
+  input:focus {
+    border-color: #3182ce;
+    outline: none;
+  }
+
+  button {
+    width: 100%;
+    padding: 14px 0;
+    margin: 10px 0 25px 0;
+    background: #3182ce;
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 1.1rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.3s ease;
+  }
+  button:hover { background: #2c5282; }
+  .secondary-button { background: #38a169; }
+  .secondary-button:hover { background: #2f855a; }
+  .danger-button { background: #e53e3e; }
+  .danger-button:hover { background: #9b2c2c; }
+
+  pre#resultado {
+    background: #e2e8f0;
+    border-radius: 6px;
+    padding: 15px;
+    white-space: pre-wrap;
+    max-height: 280px;
+    overflow-y: auto;
+    font-size: 0.9rem;
+    margin-top: -10px;
+  }
+
+  #login-status { text-align: center; margin-bottom: 15px; font-weight: 600; color: #2f855a; }
+  .error-msg { color: #e53e3e; font-weight: 600; text-align: center; margin-bottom: 15px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>📚 Biblioteca</h1>
+
+  <h2>Login</h2>
+  <input id="email" type="email" placeholder="Email" autocomplete="username" />
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
+  <button onclick="login()">Iniciar Sesión</button>
+  <button onclick="logout()" style="margin-top: -15px; background:#718096;">Cerrar Sesión</button>
+  <p id="login-status"></p>
+  <p id="login-error" class="error-msg"></p>
+
+  <hr />
+
+  <h2>Crear Libro</h2>
+  <input id="titulo" placeholder="Título del libro" />
+  <input id="autor_id" type="number" placeholder="ID Autor" />
+  <input id="genero" placeholder="Género" />
+  <button onclick="crearLibro()" class="secondary-button">Crear Libro</button>
+
+  <h2>Actualizar Libro</h2>
+  <input id="id_libro_upd" type="number" placeholder="ID Libro a actualizar" />
+  <input id="titulo_upd" placeholder="Nuevo título (opcional)" />
+  <input id="autor_id_upd" type="number" placeholder="Nuevo ID Autor (opcional)" />
+  <input id="genero_upd" placeholder="Nuevo género (opcional)" />
+  <button onclick="actualizarLibro()" class="secondary-button">Actualizar Libro</button>
+
+  <h2>Eliminar Libro</h2>
+  <input id="id_libro_del" type="number" placeholder="ID Libro a eliminar" />
+  <button onclick="eliminarLibro()" class="danger-button">Eliminar Libro</button>
+
+  <hr />
+
+  <button onclick="verLibros()" class="secondary-button">Ver Libros</button>
+
+  <pre id="resultado"></pre>
+
+</div>
+
+<script>
+  const API = "http://localhost:8000";
+
+  function getToken() { return localStorage.getItem("token"); }
+
+  async function login() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    document.getElementById("login-error").textContent = "";
+    document.getElementById("login-status").textContent = "";
+
+    if (!email || !password) {
+      document.getElementById("login-error").textContent = "Por favor, complete email y contraseña.";
+      return;
+    }
+
+    const form = new URLSearchParams();
+    form.append("username", email);
+    form.append("password", password);
+
+    try {
+      const res = await fetch(API + "/auth/login", {
+        method: "POST",
+        body: form,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" }
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        document.getElementById("login-error").textContent = error.detail || JSON.stringify(error);
+        return;
+      }
+
+      const data = await res.json();
+      localStorage.setItem("token", data.access_token);
+      document.getElementById("login-status").textContent = "Sesión iniciada correctamente";
+      alert("Login exitoso");
+    } catch (err) {
+      document.getElementById("login-error").textContent = "No se pudo conectar con el servidor";
+      console.error(err);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("token");
+    document.getElementById("login-status").textContent = "Sesión cerrada";
+    alert("Sesión cerrada");
+  }
+
+  async function crearLibro() {
+    const titulo = document.getElementById("titulo").value.trim();
+    const autor_id = Number(document.getElementById("autor_id").value);
+    const genero = document.getElementById("genero").value.trim();
+
+    if (!titulo || !autor_id || !genero) {
+      alert("Por favor, completa todos los campos para crear un libro");
+      return;
+    }
+
+    const token = getToken();
+    if (!token) {
+      alert("Debes iniciar sesión para crear un libro");
+      return;
+    }
+
+    try {
+      const res = await fetch(API + "/libros/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token
+        },
+        body: JSON.stringify({ titulo, autor_id, genero })
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        alert("Error al crear libro: " + (error.detail || JSON.stringify(error)));
+        return;
+      }
+
+      const data = await res.json();
+      document.getElementById("resultado").textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      alert("No se pudo conectar con el servidor");
+      console.error(err);
+    }
+  }
+
+  async function actualizarLibro() {
+    const id_libro = Number(document.getElementById("id_libro_upd").value);
+    const titulo = document.getElementById("titulo_upd").value.trim();
+    const autor_id = Number(document.getElementById("autor_id_upd").value);
+    const genero = document.getElementById("genero_upd").value.trim();
+
+    if (!id_libro) {
+      alert("Debes ingresar el ID del libro a actualizar");
+      return;
+    }
+
+    const datos = {};
+    if (titulo) datos.titulo = titulo;
+    if (!isNaN(autor_id) && autor_id !== 0) datos.autor_id = autor_id;
+    if (genero) datos.genero = genero;
+
+    if (Object.keys(datos).length === 0) {
+      alert("Ingresa al menos un campo para actualizar");
+      return;
+    }
+
+    const token = getToken();
+    if (!token) {
+      alert("Debes iniciar sesión para actualizar un libro");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API}/libros/${id_libro}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token
+        },
+        body: JSON.stringify(datos)
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        alert("Error al actualizar libro: " + (error.detail || JSON.stringify(error)));
+        return;
+      }
+
+      const data = await res.json();
+      document.getElementById("resultado").textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      alert("No se pudo conectar con el servidor");
+      console.error(err);
+    }
+  }
+
+  async function eliminarLibro() {
+    const id_libro = Number(document.getElementById("id_libro_del").value);
+
+    if (!id_libro) {
+      alert("Debes ingresar el ID del libro a eliminar");
+      return;
+    }
+
+    const token = getToken();
+    if (!token) {
+      alert("Debes iniciar sesión para eliminar un libro");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API}/libros/${id_libro}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + token
+        }
+      });
+
+      if (res.status === 204) {
+        document.getElementById("resultado").textContent = "Libro eliminado correctamente";
+      } else if (res.status === 404) {
+        document.getElementById("resultado").textContent = "Libro no encontrado";
+      } else {
+        const error = await res.json();
+        document.getElementById("resultado").textContent = "Error eliminando libro: " + (error.detail || JSON.stringify(error));
+      }
+    } catch (err) {
+      alert("No se pudo conectar con el servidor");
+      console.error(err);
+    }
+  }
+
+  async function verLibros() {
+    try {
+      const res = await fetch(API + "/libros/");
+      if (!res.ok) {
+        alert("Error al obtener libros");
+        return;
+      }
+      const data = await res.json();
+      document.getElementById("resultado").textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      alert("No se pudo conectar con el servidor");
+      console.error(err);
+    }
+  }
+
+</script>
+
+</body>
+</html>
